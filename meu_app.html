@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Meu App Industrial</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <style>
+        body { background: #1a1a1a; color: white; font-family: sans-serif; text-align: center; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px; padding: 20px; }
+        .card { background: #333; padding: 20px; border-radius: 15px; border-bottom: 5px solid #444; }
+        .on { border-bottom-color: #00ff00; box-shadow: 0 0 10px #00ff0033; }
+        .off { border-bottom-color: #ff0000; opacity: 0.7; }
+        .status-dot { height: 12px; width: 12px; border-radius: 50%; display: inline-block; }
+    </style>
+</head>
+<body>
+    <h2>🏭 Minha Fábrica Real-Time</h2>
+    <div id="status">Conectando ao HiveMQ...</div>
+    
+    <div class="grid" id="maquinas-container">
+        </div>
+
+    <script>
+        // Configurações do seu HiveMQ (Vindas do seu config.json)
+        const MQTT_CONFIG = {
+            host: '607cca71539649379f09562ce5f974f3.s1.eu.hivemq.cloud',
+            port: 8884, // Porta WebSocket do HiveMQ Cloud
+            user: 'gerva',
+            pass: 'Gerva1003',
+            topic: 'industria/maquinas/#' // # assina todas as máquinas de uma vez
+        };
+
+        const client = new Paho.MQTT.Client("wss://" + MQTT_CONFIG.host + ":" + MQTT_CONFIG.port + "/mqtt", "clientId_" + Math.random());
+
+        client.onMessageArrived = (message) => {
+            const numeroMaquina = message.destinationName.split('/').pop();
+            const status = message.payloadString; // "on" ou "off"
+            atualizarInterface(numeroMaquina, status);
+        };
+
+        function atualizarInterface(id, status) {
+            let card = document.getElementById("maq-" + id);
+            if (!card) {
+                card = document.createElement("div");
+                card.id = "maq-" + id;
+                card.className = "card";
+                document.getElementById("maquinas-container").appendChild(card);
+            }
+            card.innerHTML = `<h3>Máquina ${id}</h3><p>${status.toUpperCase()}</p>`;
+            card.className = "card " + status;
+        }
+
+        client.connect({
+            onSuccess: () => { 
+                document.getElementById('status').innerHTML = "✅ Online";
+                client.subscribe(MQTT_CONFIG.topic); 
+            },
+            useSSL: true,
+            userName: MQTT_CONFIG.user,
+            password: MQTT_CONFIG.pass,
+            onFailure: (e) => { document.getElementById('status').innerHTML = "❌ Erro: " + e.errorMessage; }
+        });
+    </script>
+</body>
+</html>
